@@ -1,4 +1,3 @@
-
 name: Mili Browser Android Build
 
 on:
@@ -115,17 +114,37 @@ jobs:
           set -euo pipefail
 
           wget -q https://services.gradle.org/distributions/gradle-8.13-bin.zip -O /tmp/gradle.zip
+          mkdir -p "$HOME/gradle"
+          unzip -q /tmp/gradle.zip -d "$HOME/gradle"
 
-          unzip -q /tmp/gradle.zip -d /opt
+          echo "$HOME/gradle/gradle-8.13/bin" >> "$GITHUB_PATH"
 
-          echo "/opt/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Verify launcher icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/src/main/res/drawable-nodpi/ic_mili_eggplant.png
 
       - name: Build APK
         shell: bash
         run: |
           set -euo pipefail
 
-          gradle --no-daemon --stacktrace :app:assembleDebug
+          gradle --no-daemon :app:assembleDebug \
+            -PMILI_TDLIB_API_ID="${{ secrets.MILI_TDLIB_API_ID || '0' }}" \
+            -PMILI_TDLIB_API_HASH="${{ secrets.MILI_TDLIB_API_HASH }}" \
+            2>&1 | tee build.log
+
+      - name: Show only the compile errors
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Build errors (copy this block and send it)'
+            echo '```'
+            grep -E '^e: |error:|\*\*\* |What went wrong|Execution failed' -A2 build.log | head -n 80 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Verify APK
         shell: bash
