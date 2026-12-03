@@ -140,11 +140,34 @@ jobs:
           set -euo pipefail
           test -s app/src/main/res/drawable-nodpi/ic_mili_eggplant.png
 
+      - name: Configure Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/mili-repositories.init.gradle <<'GRADLE'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  google()
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          beforeProject { project ->
+              project.buildscript.repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+              }
+              project.repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+              }
+          }
+          GRADLE
+
       - name: Build APK
         shell: bash
         run: |
           set -euo pipefail
-          gradle --no-daemon :app:assembleDebug \
+          gradle --init-script /tmp/mili-repositories.init.gradle --refresh-dependencies --no-daemon :app:assembleDebug \
             -PMILI_TDLIB_API_ID="${{ secrets.MILI_TDLIB_API_ID || '0' }}" \
             -PMILI_TDLIB_API_HASH="${{ secrets.MILI_TDLIB_API_HASH }}" \
             2>&1 | tee build.log
