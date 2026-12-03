@@ -152,12 +152,7 @@ jobs:
                   gradlePluginPortal()
                   mavenCentral()
               }
-          }
-          beforeProject { project ->
-              project.buildscript.repositories {
-                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
-              }
-              project.repositories {
+              settings.dependencyResolutionManagement.repositories {
                   maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
               }
           }
