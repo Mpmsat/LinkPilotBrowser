@@ -58,7 +58,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re, zipfile
+          import re
           main = Path("app/src/main/java/com/milichrome/browser/MainActivity.kt")
           text = main.read_text()
           old_call = "editCommand(created)"
@@ -91,11 +91,7 @@ jobs:
               if count != 1:
                   raise SystemExit("Could not locate duplicate uiHandler onDestroy()")
           telegram.write_text(text)
-          with zipfile.ZipFile("MiliBrowser-Source-fixed.zip", "w", zipfile.ZIP_DEFLATED) as z:
-              for p in Path(".").rglob("*"):
-                  if p.is_file() and p.suffix.lower() != ".zip" and ".git" not in p.parts and "build" not in p.parts and ".gradle" not in p.parts:
-                      z.write(p, p.as_posix())
-          print("Patched MainActivity.kt and TelegramCenterActivity.kt; source ZIP packaged.")
+          print("Patched MainActivity.kt and TelegramCenterActivity.kt.")
           PY
           grep -n "editCommand(created" app/src/main/java/com/milichrome/browser/MainActivity.kt
           grep -n "override fun onDestroy" app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt
@@ -172,7 +168,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Mili-Browser-Source-Fixed
-          path: MiliBrowser-Source-fixed.zip
+          path: |
+            app/src/main/java/com/milichrome/browser/MainActivity.kt
+            app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt
           if-no-files-found: error
           retention-days: 14
 
