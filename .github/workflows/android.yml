@@ -165,6 +165,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload corrected Android source ZIP
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Mili-Browser-Source-Fixed
