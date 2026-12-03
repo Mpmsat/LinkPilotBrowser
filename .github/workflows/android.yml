@@ -168,6 +168,14 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Upload corrected Android source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mili-Browser-Source-Fixed
+          path: MiliBrowser-Source-fixed.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Verify APK
         shell: bash
         run: |
