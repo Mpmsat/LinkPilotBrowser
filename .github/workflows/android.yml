@@ -93,7 +93,7 @@ jobs:
           telegram.write_text(text)
           with zipfile.ZipFile("MiliBrowser-Source-fixed.zip", "w", zipfile.ZIP_DEFLATED) as z:
               for p in Path(".").rglob("*"):
-                  if p.is_file() and ".git" not in p.parts and "build" not in p.parts and ".gradle" not in p.parts:
+                  if p.is_file() and p.suffix.lower() != ".zip" and ".git" not in p.parts and "build" not in p.parts and ".gradle" not in p.parts:
                       z.write(p, p.as_posix())
           print("Patched MainActivity.kt and TelegramCenterActivity.kt; source ZIP packaged.")
           PY
