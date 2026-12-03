@@ -58,41 +58,25 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
+
           main = Path("app/src/main/java/com/milichrome/browser/MainActivity.kt")
           text = main.read_text()
-          old_call = "editCommand(created)"
-          if old_call in text:
-              text = text.replace(old_call, "editCommand(created, onDone = {})", 1)
-          elif "editCommand(created, onDone = {})" not in text:
-              raise SystemExit("Could not locate editCommand(created) call")
+          bad = "editCommand(created, onDone = {}) { render() }"
+          good = "editCommand(created) { render() }"
+          if bad in text:
+              text = text.replace(bad, good, 1)
+          elif good not in text:
+              raise SystemExit("Expected addCommand editCommand call was not found; refusing an unverified patch.")
           main.write_text(text)
-          telegram = Path("app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt")
-          text = telegram.read_text()
-          duplicate = """    override fun onDestroy() {
-                  uiHandler.removeCallbacksAndMessages(null)
-                  client?.close()
-                  super.onDestroy()
-              }
 
-          """
-          if duplicate not in text:
-              duplicate = """    override fun onDestroy() {
-                  uiHandler.removeCallbacksAndMessages(null)
-                  client?.close()
-                  super.onDestroy()
-              }
-          """
-          if duplicate in text:
-              text = text.replace(duplicate, "", 1)
-          else:
-              # Fallback: remove only the first onDestroy that clears uiHandler.
-              text, count = re.subn(r'\n    override fun onDestroy\(\) \{\n        uiHandler\.removeCallbacksAndMessages\(null\)\n        client\?\.close\(\)\n        super\.onDestroy\(\)\n    \}\n', '\n', text, count=1)
-              if count != 1:
-                  raise SystemExit("Could not locate duplicate uiHandler onDestroy()")
-          telegram.write_text(text)
-          print("Patched MainActivity.kt and TelegramCenterActivity.kt.")
+          telegram = Path("app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt")
+          telegram_text = telegram.read_text()
+          if telegram_text.count("override fun onDestroy()") != 1:
+              raise SystemExit("Telegram onDestroy structure differs from the inspected source; refusing to alter it.")
+          print("Corrected the confirmed editCommand callback mismatch; Telegram lifecycle code left unchanged.")
           PY
+          grep -n "editCommand(created" app/src/main/java/com/milichrome/browser/MainActivity.kt
+          grep -n "override fun onDestroy" app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt
           grep -n "editCommand(created" app/src/main/java/com/milichrome/browser/MainActivity.kt
           grep -n "override fun onDestroy" app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt
 
@@ -103,6 +87,12 @@ jobs:
           nl -ba app/src/main/java/com/milichrome/browser/MainActivity.kt | sed -n '1825,1860p'
           echo '--- Telegram onDestroy definitions ---'
           grep -n -B 14 -A 22 'override fun onDestroy' app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt || true
+
+      - name: Package complete corrected Android source
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -qr Mili-Browser-Source-Fixed.zip . -x './.git/*' './.gradle/*' './build/*' './app/build/*'
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -187,9 +177,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Mili-Browser-Source-Fixed
-          path: |
-            app/src/main/java/com/milichrome/browser/MainActivity.kt
-            app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt
+          path: Mili-Browser-Source-Fixed.zip
           if-no-files-found: error
           retention-days: 14
 
