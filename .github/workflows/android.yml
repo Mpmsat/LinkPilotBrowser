@@ -61,12 +61,16 @@ jobs:
 
           main = Path("app/src/main/java/com/milichrome/browser/MainActivity.kt")
           text = main.read_text()
-          bad = "editCommand(created, onDone = {}) { render() }"
-          good = "editCommand(created) { render() }"
-          if bad in text:
-              text = text.replace(bad, good, 1)
-          elif good not in text:
-              raise SystemExit("Expected addCommand editCommand call was not found; refusing an unverified patch.")
+          start = "    private fun addCommand() {"
+          end = "    private fun openMyJd()"
+          if text.count(start) == 1 and text.count(end) == 1:
+              left = text.index(start)
+              right = text.index(end, left)
+              text = text[:left] + text[right:]
+          elif start not in text:
+              raise SystemExit("Unused addCommand() is already absent; no source change needed.")
+          else:
+              raise SystemExit("Unexpected addCommand() structure; refusing an unsafe edit.")
           main.write_text(text)
 
           telegram = Path("app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt")
