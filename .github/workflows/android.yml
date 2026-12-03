@@ -52,6 +52,54 @@ jobs:
           test -f settings.gradle.kts -o -f settings.gradle
           test -f app/build.gradle.kts -o -f app/build.gradle
 
+      - name: Patch known Kotlin compile errors and package corrected source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, zipfile
+          main = Path("app/src/main/java/com/milichrome/browser/MainActivity.kt")
+          text = main.read_text()
+          old_call = "editCommand(created)"
+          if old_call in text:
+              text = text.replace(old_call, "editCommand(created, onDone = {})", 1)
+          elif "editCommand(created, onDone = {})" not in text:
+              raise SystemExit("Could not locate editCommand(created) call")
+          main.write_text(text)
+          telegram = Path("app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt")
+          text = telegram.read_text()
+          duplicate = """    override fun onDestroy() {
+                  uiHandler.removeCallbacksAndMessages(null)
+                  client?.close()
+                  super.onDestroy()
+              }
+
+          """
+          if duplicate not in text:
+              duplicate = """    override fun onDestroy() {
+                  uiHandler.removeCallbacksAndMessages(null)
+                  client?.close()
+                  super.onDestroy()
+              }
+          """
+          if duplicate in text:
+              text = text.replace(duplicate, "", 1)
+          else:
+              # Fallback: remove only the first onDestroy that clears uiHandler.
+              text, count = re.subn(r'\n    override fun onDestroy\(\) \{\n        uiHandler\.removeCallbacksAndMessages\(null\)\n        client\?\.close\(\)\n        super\.onDestroy\(\)\n    \}\n', '\n', text, count=1)
+              if count != 1:
+                  raise SystemExit("Could not locate duplicate uiHandler onDestroy()")
+          telegram.write_text(text)
+          with zipfile.ZipFile("MiliBrowser-Source-fixed.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              for p in Path(".").rglob("*"):
+                  if p.is_file() and ".git" not in p.parts and "build" not in p.parts and ".gradle" not in p.parts:
+                      z.write(p, p.as_posix())
+          print("Patched MainActivity.kt and TelegramCenterActivity.kt; source ZIP packaged.")
+          PY
+          grep -n "editCommand(created" app/src/main/java/com/milichrome/browser/MainActivity.kt
+          grep -n "override fun onDestroy" app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt
+
       - name: Inspect Kotlin compile errors
         shell: bash
         run: |
