@@ -16,7 +16,6 @@ jobs:
   build:
     name: Build Mili Browser APK
     runs-on: ubuntu-24.04
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -47,14 +46,16 @@ jobs:
           PROJECT_DIR="$(dirname "$PROJECT_FILE")"
           if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ] && [ ! -f "$PROJECT_DIR/app/build.gradle" ]; then echo "ERROR: Android app module not found."; exit 1; fi
           echo "Android project: $PROJECT_DIR"
-          find "$PROJECT_DIR" -mindepth 1 -maxdepth 1 ! -name '.github' -exec cp -a {} "$GITHUB_WORKSPACE"/ ;
+          while IFS= read -r -d '' ITEM; do
+            cp -a "$ITEM" "$GITHUB_WORKSPACE/"
+          done < <(find "$PROJECT_DIR" -mindepth 1 -maxdepth 1 ! -name '.github' -print0)
           test -f settings.gradle.kts -o -f settings.gradle
           test -f app/build.gradle.kts -o -f app/build.gradle
 
       - name: Inspect Kotlin compile errors
         shell: bash
         run: |
-          echo '--- MainActivity around failing call ---'
+          echo '--- MainActivity around prior failing call ---'
           nl -ba app/src/main/java/com/milichrome/browser/MainActivity.kt | sed -n '1825,1860p'
           echo '--- Telegram onDestroy definitions ---'
           grep -n -B 14 -A 22 'override fun onDestroy' app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt || true
@@ -109,9 +110,13 @@ jobs:
         shell: bash
         run: |
           {
-            echo '### Build errors (copy this block and send it)'
+            echo '### Build errors'
             echo '```'
-            grep -E '^e: |error:|\*\*\* |What went wrong|Execution failed' -A2 build.log | head -n 80 || true
+            if [ -f build.log ]; then
+              grep -E '^e: |error:|What went wrong|Execution failed' -A2 build.log | head -n 100 || true
+            else
+              echo 'Build stopped before Gradle started. See the failed step above.'
+            fi
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
