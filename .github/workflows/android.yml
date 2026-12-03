@@ -79,9 +79,11 @@ jobs:
               raise SystemExit("Telegram onDestroy structure differs from the inspected source; refusing to alter it.")
           print("Corrected the confirmed editCommand callback mismatch; Telegram lifecycle code left unchanged.")
           PY
-          grep -n "editCommand(created" app/src/main/java/com/milichrome/browser/MainActivity.kt
-          grep -n "override fun onDestroy" app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt
-          grep -n "editCommand(created" app/src/main/java/com/milichrome/browser/MainActivity.kt
+          if grep -q "private fun addCommand()" app/src/main/java/com/milichrome/browser/MainActivity.kt; then
+            echo "ERROR: unused addCommand() still exists"
+            exit 1
+          fi
+          grep -n "private fun showCommandSettings()" app/src/main/java/com/milichrome/browser/MainActivity.kt
           grep -n "override fun onDestroy" app/src/main/java/com/milichrome/browser/feature/telegram/TelegramCenterActivity.kt
 
       - name: Inspect Kotlin compile errors
